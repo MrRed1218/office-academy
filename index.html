@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Office Academy</title>
+<link rel="icon" href="data:,">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin:0;">
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+
+// ---------------------------------------------------------------------------
+// Content: 4 apps x 3 levels x ~5 questions, mixing QCM and mise en situation
+// ---------------------------------------------------------------------------
+
+const APPS = [
+  {
+    id: "word",
+    name: "Word",
+    tagline: "Traitement de texte",
+    accent: "#2B579A",
+    accentSoft: "#E8EEF7",
+    icon: "📝",
+  },
+  {
+    id: "excel",
+    name: "Excel",
+    tagline: "Tableur",
+    accent: "#1D6F42",
+    accentSoft: "#E7F3EC",
+    icon: "📊",
+  },
+  {
+    id: "powerpoint",
+    name: "PowerPoint",
+    tagline: "Présentation",
+    accent: "#C43E1C",
+    accentSoft: "#FBEAE5",
+    icon: "📽️",
+  },
+  {
+    id: "outlook",
+    name: "Outlook",
+    tagline: "Messagerie",
+    accent: "#0A5FB4",
+    accentSoft: "#E7F0FA",
+    icon: "✉️",
+  },
+];
+
+const LEVELS = [
+  { id: "debutant", label: "Débutant", threshold: 0 },
+  { id: "intermediaire", label: "Intermédiaire", threshold: 60 },
+  { id: "expert", label: "Expert", threshold: 60 },
+];
+
+// Each question: { type: 'qcm' | 'situation', prompt, options: [], answer: index, explain }
+const QUESTIONS = {
+  word: {
+    debutant: [
+      {
+        type: "qcm",
+        prompt: "Tu veux mettre un mot en gras. Quel raccourci clavier utilises-tu ?",
+        options: ["Ctrl + G", "Ctrl + B", "Ctrl + I", "Ctrl + S"],
+        answer: 0,
+        explain: "En français, Word garde Ctrl+G pour Gras (Ctrl+B sur un clavier anglais).",
+      },
+      {
+        type: "situation",
+        prompt: "Ton rapport doit avoir un titre bien plus grand que le texte courant, et cette mise en forme doit être identique sur tout le document. Que fais-tu ?",
+        options: [
+          "Je sélectionne le titre et j'augmente manuellement la taille de police à chaque fois",
+          "J'applique le style « Titre 1 » depuis l'onglet Accueil",
+          "Je tape le titre en majuscules",
+          "Je change la police de tout le document",
+        ],
+        answer: 1,
+        explain: "Les styles (Titre 1, Titre 2...) garantissent une mise en forme cohérente et modifiable en un clic partout dans le document.",
+      },
+      {
+        type: "qcm",
+        prompt: "Pour souligner un texte sélectionné, quel bouton utilises-tu dans le ruban Accueil ?",
+        options: ["Le « I » incliné", "Le « U » souligné", "Le « A » avec un trait de couleur", "La gomme"],
+        answer: 1,
+        explain: "Le bouton « U » (souligner) applique un soulignement au texte sélectionné.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu dois insérer un tableau de 3 colonnes et 4 lignes dans ton document. Où cliques-tu ?",
+        options: [
+          "Onglet Insertion > Tableau",
+          "Onglet Accueil > Styles",
+          "Onglet Révision > Nouveau commentaire",
+          "Onglet Mise en page > Marges",
+        ],
+        answer: 0,
+        explain: "C'est bien l'onglet Insertion qui contient l'outil Tableau, avec un sélecteur visuel de lignes/colonnes.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment vérifier l'orthographe et la grammaire de tout ton document en un clic ?",
+        options: [
+          "Onglet Révision > Vérification > Grammaire et orthographe",
+          "Onglet Affichage > Zoom",
+          "Onglet Fichier > Imprimer",
+          "Ctrl + P",
+        ],
+        answer: 0,
+        explain: "L'outil de vérification linguistique se trouve dans l'onglet Révision.",
+      },
+    ],
+    intermediaire: [
+      {
+        type: "situation",
+        prompt: "Ton mémoire de 40 pages a besoin d'une table des matières automatique qui se met à jour toute seule. Quelle est la bonne méthode ?",
+        options: [
+          "Taper la table des matières manuellement page par page",
+          "Appliquer des styles de titre cohérents, puis Références > Table des matières",
+          "Copier les titres dans un tableau Excel",
+          "Créer un signet sur chaque page",
+        ],
+        answer: 1,
+        explain: "Word génère la table des matières à partir des styles de titre appliqués, puis la met à jour automatiquement (F9).",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux que la numérotation des pages commence à l'introduction, pas à la page de garde. Quel outil utiliser ?",
+        options: [
+          "Un saut de section",
+          "Un saut de ligne",
+          "Un filigrane",
+          "Une note de bas de page",
+        ],
+        answer: 0,
+        explain: "Le saut de section permet d'avoir une numérotation ou une mise en page différente entre deux parties du document.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu dois envoyer la même lettre à 50 clients avec leur nom et adresse personnalisés. Quelle fonctionnalité utiliser ?",
+        options: ["Le publipostage (mailing)", "Le suivi des modifications", "Les macros", "Les commentaires"],
+        answer: 0,
+        explain: "Le publipostage combine un document type avec une source de données (souvent Excel) pour personnaliser chaque copie.",
+      },
+      {
+        type: "qcm",
+        prompt: "Un collègue doit relire ton document et tu veux voir précisément ce qu'il modifie. Quelle fonction actives-tu ?",
+        options: ["Suivi des modifications", "Mode lecture", "Zoom 100%", "Mode plan"],
+        answer: 0,
+        explain: "Le suivi des modifications (onglet Révision) enregistre chaque ajout/suppression avec le nom de l'auteur.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux réorganiser rapidement les grandes parties d'un document de 60 pages sans faire défiler tout le texte. Quel affichage utiliser ?",
+        options: ["Mode Plan (Outline)", "Mode Brouillon", "Mode Web", "Mode Lecture plein écran"],
+        answer: 0,
+        explain: "Le mode Plan affiche la hiérarchie des titres et permet de faire glisser des sections entières en un geste.",
+      },
+    ],
+    expert: [
+      {
+        type: "situation",
+        prompt: "Tu dois automatiser une tâche répétitive (mise en forme d'un rapport hebdomadaire) que tu refais chaque semaine. Quelle est la solution la plus adaptée ?",
+        options: [
+          "Enregistrer une macro qui reproduit les étapes",
+          "Refaire les étapes manuellement chaque semaine",
+          "Envoyer un email à l'équipe informatique",
+          "Créer un nouveau document à chaque fois",
+        ],
+        answer: 0,
+        explain: "Une macro (VBA) enregistre une séquence d'actions et permet de la rejouer en un clic ou un raccourci.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux insérer un champ qui affiche automatiquement le nombre total de pages du document. Que fais-tu ?",
+        options: [
+          "Insertion > Partie rapide > Champ > NumPages",
+          "Je tape le nombre à la main",
+          "J'utilise un filigrane",
+          "Je crée un tableau",
+        ],
+        answer: 0,
+        explain: "Les champs (comme NumPages, Date, Auteur) insèrent des valeurs dynamiques qui se mettent à jour automatiquement.",
+      },
+      {
+        type: "situation",
+        prompt: "Ton entreprise veut que tous les nouveaux documents utilisent automatiquement le même en-tête, la même police et le même logo. Quelle est la bonne approche ?",
+        options: [
+          "Créer un modèle (.dotx) et le distribuer à l'équipe",
+          "Envoyer un document exemple par email à copier-coller",
+          "Demander à chacun de refaire la mise en page",
+          "Utiliser un filigrane sur chaque document",
+        ],
+        answer: 0,
+        explain: "Un modèle .dotx fige la structure, les styles et les éléments graphiques pour garantir la cohérence sur tous les nouveaux documents.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux protéger un document pour qu'on ne puisse que remplir des champs de formulaire, sans modifier le reste. Quel outil ?",
+        options: [
+          "Restreindre la modification (onglet Révision > Restreindre)",
+          "Mot de passe d'ouverture uniquement",
+          "Mode lecture seule via Windows",
+          "Suivi des modifications",
+        ],
+        answer: 0,
+        explain: "La fonction « Restreindre la modification » permet d'autoriser uniquement le remplissage de formulaires ou les commentaires.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu combines du texte issu de Word avec des données chiffrées qui changent chaque mois dans Excel. Tu veux que le tableau se mette à jour automatiquement dans Word. Que fais-tu ?",
+        options: [
+          "Coller le tableau Excel avec liaison (collage spécial > Coller avec liaison)",
+          "Faire une capture d'écran du tableau Excel",
+          "Retaper le tableau à la main chaque mois",
+          "Envoyer le fichier Excel en pièce jointe séparée",
+        ],
+        answer: 0,
+        explain: "Le collage avec liaison crée une connexion dynamique : toute modification dans Excel se répercute automatiquement dans Word.",
+      },
+    ],
+  },
+  excel: {
+    debutant: [
+      {
+        type: "qcm",
+        prompt: "Quelle formule calcule la somme des cellules A1 à A10 ?",
+        options: ["=SOMME(A1:A10)", "=TOTAL(A1-A10)", "=ADD(A1;A10)", "=A1+A10"],
+        answer: 0,
+        explain: "=SOMME(plage) additionne toutes les valeurs numériques de la plage indiquée.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux connaître la note moyenne d'une classe à partir des notes en B2:B30. Quelle formule utiliser ?",
+        options: ["=MOYENNE(B2:B30)", "=SOMME(B2:B30)/2", "=MEDIANE(B2:B30)", "=NB(B2:B30)"],
+        answer: 0,
+        explain: "=MOYENNE(plage) calcule directement la moyenne arithmétique des valeurs.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment figer la première ligne (les en-têtes) pour qu'elle reste visible en faisant défiler un grand tableau ?",
+        options: [
+          "Affichage > Volets > Figer les volets",
+          "Accueil > Trier et filtrer",
+          "Insertion > Graphique",
+          "Formules > Vérification des erreurs",
+        ],
+        answer: 0,
+        explain: "« Figer les volets » garde les en-têtes visibles pendant le défilement, très utile sur les grands tableaux.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux que les cellules affichant un montant négatif apparaissent automatiquement en rouge. Quel outil utiliser ?",
+        options: [
+          "La mise en forme conditionnelle",
+          "Le collage spécial",
+          "Le gestionnaire de noms",
+          "La validation des données",
+        ],
+        answer: 0,
+        explain: "La mise en forme conditionnelle applique un style (couleur, icône...) selon une règle, ici « valeur < 0 ».",
+      },
+      {
+        type: "qcm",
+        prompt: "Quel symbole faut-il taper en premier pour écrire une formule dans une cellule ?",
+        options: ["=", "@", "#", ":"],
+        answer: 0,
+        explain: "Le signe = indique à Excel que ce qui suit est une formule à calculer, et non du texte.",
+      },
+    ],
+    intermediaire: [
+      {
+        type: "situation",
+        prompt: "Tu as une liste de 2000 employés et tu veux retrouver le salaire de « Dupont » à partir de son nom. Quelle fonction est la plus adaptée aujourd'hui ?",
+        options: ["RECHERCHEX (ou RECHERCHEV)", "SOMME.SI", "CONCATENER", "NB.SI"],
+        answer: 0,
+        explain: "RECHERCHEX (successeur moderne de RECHERCHEV) cherche une valeur dans une colonne et renvoie une valeur associée dans une autre.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux compter combien de commandes dépassent 1000 € dans la colonne C. Quelle formule ?",
+        options: ["=NB.SI(C:C;\">1000\")", "=SOMME(C:C)", "=MOYENNE(C:C)", "=NBVAL(C:C)"],
+        answer: 0,
+        explain: "NB.SI(plage; critère) compte le nombre de cellules qui remplissent une condition.",
+      },
+      {
+        type: "situation",
+        prompt: "Ton directeur veut un résumé rapide des ventes par région et par mois, à partir de 10 000 lignes de données brutes. Quel outil utiliser en priorité ?",
+        options: [
+          "Un tableau croisé dynamique",
+          "Le collage spécial",
+          "La validation des données",
+          "Le gestionnaire de scénarios",
+        ],
+        answer: 0,
+        explain: "Le tableau croisé dynamique synthétise de grands volumes de données par simples glisser-déposer de champs.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux qu'une cellule n'accepte que des nombres entre 1 et 100. Quel outil utiliser ?",
+        options: ["La validation des données", "La mise en forme conditionnelle", "Un filtre", "Un graphique"],
+        answer: 0,
+        explain: "La validation des données (onglet Données) restreint la saisie selon des règles définies.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux présenter visuellement l'évolution du chiffre d'affaires sur 12 mois à ton équipe. Quel type de graphique choisir en priorité ?",
+        options: ["Un graphique en courbes (ligne)", "Un graphique en secteurs (camembert)", "Un nuage de points sans lien", "Un graphique en radar"],
+        answer: 0,
+        explain: "Le graphique en courbes est le plus lisible pour montrer une évolution dans le temps.",
+      },
+    ],
+    expert: [
+      {
+        type: "situation",
+        prompt: "Tu reçois chaque semaine un fichier brut à nettoyer et transformer toujours de la même façon avant analyse. Quel outil Excel automatise ce processus sans macro ?",
+        options: ["Power Query", "Le collage spécial", "Le gestionnaire de noms", "La validation des données"],
+        answer: 0,
+        explain: "Power Query permet de créer une requête réutilisable qui nettoie et transforme automatiquement les nouvelles données importées.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux automatiser une série d'actions répétitives (mise en forme + calculs) via du code. Quel langage utilise Excel ?",
+        options: ["VBA (Visual Basic for Applications)", "Python natif intégré partout", "SQL uniquement", "JavaScript"],
+        answer: 0,
+        explain: "VBA est le langage de script historique d'Excel pour créer des macros et automatiser des tâches complexes.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu dois faire une analyse « si le prix augmente de 5%, 10% ou 15%, quel impact sur la marge ? » en gardant toutes les hypothèses visibles. Quel outil utiliser ?",
+        options: ["Le gestionnaire de scénarios (ou une table de données)", "Un graphique en secteurs", "La mise en forme conditionnelle", "Un filtre avancé"],
+        answer: 0,
+        explain: "Le gestionnaire de scénarios (ou les tables de données à une/deux variables) compare plusieurs hypothèses côte à côte.",
+      },
+      {
+        type: "qcm",
+        prompt: "Quelle fonction permet de faire une recherche à la fois horizontale et verticale de manière flexible, contrairement à RECHERCHEV ?",
+        options: ["INDEX + EQUIV (ou RECHERCHEX)", "CONCATENER", "STXT", "ALEA.ENTRE.BORNES"],
+        answer: 0,
+        explain: "INDEX+EQUIV (et sa version moderne RECHERCHEX) recherchent une valeur dans n'importe quelle direction, contrairement à RECHERCHEV limité à la droite.",
+      },
+      {
+        type: "situation",
+        prompt: "Ton classeur contient des formules sensibles que tu ne veux pas que les autres utilisateurs modifient, tout en les laissant remplir les autres cellules. Que fais-tu ?",
+        options: [
+          "Verrouiller les cellules à formules, puis protéger la feuille",
+          "Mettre un mot de passe sur tout le classeur",
+          "Cacher complètement la feuille",
+          "Convertir en PDF",
+        ],
+        answer: 0,
+        explain: "Par défaut toutes les cellules sont verrouillées mais inactives tant que la feuille n'est pas protégée : il faut déverrouiller les cellules libres, puis activer la protection.",
+      },
+    ],
+  },
+  powerpoint: {
+    debutant: [
+      {
+        type: "qcm",
+        prompt: "Comment ajouter une nouvelle diapositive à ta présentation ?",
+        options: [
+          "Onglet Accueil > Nouvelle diapositive",
+          "Onglet Révision > Comparer",
+          "Onglet Affichage > Zoom",
+          "Onglet Fichier > Imprimer",
+        ],
+        answer: 0,
+        explain: "Le bouton « Nouvelle diapositive » se trouve dans l'onglet Accueil (ou Insertion selon les versions).",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux que le passage d'une diapositive à l'autre soit animé (fondu, balayage...). Où régler ça ?",
+        options: ["Onglet Transitions", "Onglet Animations", "Onglet Conception", "Onglet Révision"],
+        answer: 0,
+        explain: "L'onglet Transitions gère l'effet de passage entre deux diapositives ; Animations gère les éléments à l'intérieur d'une diapositive.",
+      },
+      {
+        type: "qcm",
+        prompt: "Quel raccourci lance le diaporama depuis le début ?",
+        options: ["F5", "F2", "Ctrl + N", "Alt + F4"],
+        answer: 0,
+        explain: "F5 démarre le diaporama depuis la première diapositive ; Maj+F5 le démarre depuis la diapositive actuelle.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux que toutes tes diapositives aient le même style visuel (couleurs, polices) en un seul clic. Que fais-tu ?",
+        options: [
+          "J'applique un thème depuis l'onglet Conception",
+          "Je change chaque diapositive une par une",
+          "Je fais des copier-coller entre diapositives",
+          "J'utilise le mode Trieuse de diapositives",
+        ],
+        answer: 0,
+        explain: "Les thèmes de l'onglet Conception appliquent une charte graphique cohérente à toute la présentation.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment insérer une image dans une diapositive ?",
+        options: ["Onglet Insertion > Images", "Onglet Révision > Comparer", "Onglet Diaporama > Configurer", "Onglet Affichage > Plan"],
+        answer: 0,
+        explain: "L'onglet Insertion regroupe images, formes, graphiques, tableaux, etc.",
+      },
+    ],
+    intermediaire: [
+      {
+        type: "situation",
+        prompt: "Tu veux que le logo de ton entreprise apparaisse automatiquement sur toutes les diapositives sans le coller manuellement partout. Que fais-tu ?",
+        options: [
+          "Je l'ajoute dans le masque des diapositives",
+          "Je le colle sur chaque diapositive une par une",
+          "Je l'ajoute uniquement en note de bas de page",
+          "Je crée un GIF animé",
+        ],
+        answer: 0,
+        explain: "Le masque des diapositives (Affichage > Masque des diapositives) définit les éléments communs à toutes les diapositives d'un coup.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux faire apparaître les puces d'une liste une par une pendant ta présentation. Quel outil utiliser ?",
+        options: ["Les animations d'entrée", "Les transitions", "Le mode Plan", "Le masque des diapositives"],
+        answer: 0,
+        explain: "Les animations (onglet Animations) contrôlent l'apparition progressive des éléments à l'intérieur d'une diapositive.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu dois répéter cette présentation devant un public et garder un œil sur tes notes sans que le public les voie. Quel mode utiliser ?",
+        options: ["Le mode Présentateur", "Le mode Plan", "Le mode Trieuse de diapositives", "Le mode Page de notes uniquement"],
+        answer: 0,
+        explain: "Le mode Présentateur affiche tes notes et la diapositive suivante sur ton écran, pendant que le public ne voit que la diapositive actuelle.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment réorganiser rapidement l'ordre de dix diapositives en vue d'ensemble ?",
+        options: ["Mode Trieuse de diapositives", "Mode Lecture", "Mode Masque", "Mode Diaporama"],
+        answer: 0,
+        explain: "Le mode Trieuse affiche toutes les diapositives en miniatures, facilement déplaçables par glisser-déposer.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux que ta présentation avance toute seule (sans clic) devant un stand, avec un minutage précis par diapositive. Que configures-tu ?",
+        options: [
+          "La minuterie dans l'onglet Transitions (avancer après un délai)",
+          "Le mode Présentateur",
+          "Les animations d'entrée seulement",
+          "Le mode Plan",
+        ],
+        answer: 0,
+        explain: "Dans l'onglet Transitions, on peut définir « Après » un certain temps pour un défilement automatique sans intervention.",
+      },
+    ],
+    expert: [
+      {
+        type: "situation",
+        prompt: "Ton chiffre d'affaires mensuel change dans Excel et tu veux que le graphique dans ta présentation PowerPoint se mette à jour automatiquement. Que fais-tu ?",
+        options: [
+          "Coller le graphique Excel avec liaison de données",
+          "Faire une capture d'écran du graphique",
+          "Retaper les chiffres à la main dans PowerPoint",
+          "Exporter le graphique en image PNG",
+        ],
+        answer: 0,
+        explain: "Le collage avec liaison connecte le graphique PowerPoint aux données Excel sources, avec mise à jour automatique.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux créer une macro pour automatiser la mise en forme de 50 diapositives d'un coup. Quel langage utiliser ?",
+        options: ["VBA", "Python natif partout", "SQL", "Aucun, impossible dans PowerPoint"],
+        answer: 0,
+        explain: "PowerPoint, comme les autres apps Office, supporte les macros VBA pour automatiser des tâches répétitives.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu prépares une présentation qui doit fonctionner à l'identique sur l'ordinateur d'un client, même sans les mêmes polices installées. Que fais-tu ?",
+        options: [
+          "Intégrer (embed) les polices dans le fichier avant l'export",
+          "Espérer que ça fonctionne",
+          "Envoyer une capture d'écran de chaque diapositive",
+          "Changer la résolution de l'écran",
+        ],
+        answer: 0,
+        explain: "L'option « Intégrer les polices dans le fichier » (Fichier > Options > Enregistrement) évite les problèmes d'affichage sur un autre poste.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux créer plusieurs versions cohérentes de ta présentation (interne, client, investisseurs) en changeant juste les couleurs et le logo. Quel outil de fond ?",
+        options: [
+          "Un modèle de présentation (.potx) avec masques et variantes",
+          "Copier-coller chaque diapositive dans un nouveau fichier",
+          "Créer 3 présentations totalement indépendantes",
+          "Changer la police à chaque copie",
+        ],
+        answer: 0,
+        explain: "Un modèle .potx avec plusieurs variantes de masque permet de garder une structure cohérente en changeant juste l'identité visuelle.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux insérer une courte séquence vidéo qui se lance automatiquement dès l'arrivée sur la diapositive, sans clic. Que configures-tu ?",
+        options: [
+          "Options de lecture vidéo > Démarrer : Automatiquement",
+          "Une transition en fondu",
+          "Le mode Présentateur",
+          "Un lien hypertexte",
+        ],
+        answer: 0,
+        explain: "Dans les options de lecture (Format vidéo/Lecture), on choisit « Automatiquement » pour un lancement sans intervention.",
+      },
+    ],
+  },
+  outlook: {
+    debutant: [
+      {
+        type: "qcm",
+        prompt: "Quel bouton utiliser pour rédiger un nouvel email ?",
+        options: ["Nouveau message", "Répondre à tous", "Transférer", "Archiver"],
+        answer: 0,
+        explain: "« Nouveau message » ouvre une fenêtre d'écriture vide.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu reçois un email destiné à toi et deux collègues, et tu veux que ta réponse aille à tout le monde, pas juste à l'expéditeur. Que cliques-tu ?",
+        options: ["Répondre à tous", "Répondre", "Transférer", "Supprimer"],
+        answer: 0,
+        explain: "« Répondre à tous » envoie ta réponse à l'expéditeur et à tous les autres destinataires initiaux.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment planifier une réunion dans Outlook ?",
+        options: [
+          "Depuis le Calendrier > Nouvelle réunion",
+          "Depuis les Contacts > Nouveau contact",
+          "Depuis les Tâches > Nouvelle tâche",
+          "Depuis la Boîte de réception > Répondre",
+        ],
+        answer: 0,
+        explain: "Le module Calendrier permet de créer une réunion avec invités, date, heure et lieu.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux joindre un document Word à ton email avant de l'envoyer. Où cliques-tu ?",
+        options: ["Insertion > Joindre un fichier", "Format du texte > Gras", "Options > Accusé de réception", "Fichier > Imprimer"],
+        answer: 0,
+        explain: "L'option « Joindre un fichier » se trouve dans l'onglet Insertion de la fenêtre de rédaction.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment marquer un email comme important avant de l'envoyer ?",
+        options: ["Options > Haute importance", "Format > Gras", "Fichier > Enregistrer", "Affichage > Zoom"],
+        answer: 0,
+        explain: "Le marqueur d'importance (haute/basse) alerte visuellement le destinataire dans sa boîte de réception.",
+      },
+    ],
+    intermediaire: [
+      {
+        type: "situation",
+        prompt: "Tu reçois chaque jour 20 emails d'une même newsletter que tu veux ranger automatiquement dans un dossier dédié sans les lire un par un. Que fais-tu ?",
+        options: [
+          "Créer une règle (Régles > Nouvelle règle) qui déplace ces emails automatiquement",
+          "Les supprimer un par un chaque jour",
+          "Créer un contact pour cette adresse",
+          "Changer ta signature",
+        ],
+        answer: 0,
+        explain: "Les règles Outlook automatisent le tri, le déplacement ou la suppression d'emails selon des critères (expéditeur, objet...).",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux organiser visuellement tes emails par thème (Urgent, Projet A, Personnel) grâce à des couleurs. Quel outil utiliser ?",
+        options: ["Les catégories de couleur", "Les règles de transfert", "La signature automatique", "Le mode Hors connexion"],
+        answer: 0,
+        explain: "Les catégories colorées permettent de classer visuellement les emails sans les déplacer physiquement.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu pars en vacances une semaine et tu veux que tout le monde reçoive automatiquement un message d'absence. Que configures-tu ?",
+        options: ["Les réponses automatiques (absence du bureau)", "Une règle de suppression", "Une catégorie rouge", "Un rappel de tâche"],
+        answer: 0,
+        explain: "Fichier > Réponses automatiques permet de programmer un message d'absence pour une période donnée.",
+      },
+      {
+        type: "qcm",
+        prompt: "Comment vérifier la disponibilité de tes collègues avant de proposer un créneau de réunion ?",
+        options: ["L'Assistant de planification", "La liste des contacts", "Le dossier Éléments envoyés", "Les catégories de couleur"],
+        answer: 0,
+        explain: "L'Assistant de planification affiche les disponibilités des invités pour trouver un créneau commun.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu dois répondre à un email plus tard dans la journée mais tu ne veux pas oublier. Que fais-tu de plus efficace qu'une simple relecture de boîte mail ?",
+        options: [
+          "Marquer l'email pour un suivi avec un rappel",
+          "Le laisser en non lu en espérant t'en souvenir",
+          "Le supprimer et espérer qu'il revienne",
+          "L'imprimer",
+        ],
+        answer: 0,
+        explain: "Le marquage pour suivi (avec date de rappel) fait apparaître une alerte au moment choisi.",
+      },
+    ],
+    expert: [
+      {
+        type: "situation",
+        prompt: "Ton assistant doit pouvoir gérer ton agenda et répondre à ta place à certains emails pendant ton absence prolongée. Que configures-tu ?",
+        options: [
+          "La délégation d'accès (Compte > Déléguer l'accès)",
+          "Une simple règle de transfert",
+          "Le partage du mot de passe",
+          "Une catégorie de couleur",
+        ],
+        answer: 0,
+        explain: "La délégation d'accès donne des permissions précises (lecture, réponse, gestion) sur ta boîte mail et ton calendrier sans partager d'identifiants.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu veux automatiser une tâche complexe (ex : classer et transférer des emails selon plusieurs critères combinés) au-delà de ce que les règles simples permettent. Quel outil ?",
+        options: ["Une macro VBA", "Une catégorie de couleur", "Un simple filtre de recherche", "Un accusé de réception"],
+        answer: 0,
+        explain: "Pour une logique complexe non couverte par les règles standards, VBA permet de scripter des actions personnalisées.",
+      },
+      {
+        type: "situation",
+        prompt: "Ta boîte de réception dépasse le quota et ralentit. Tu veux garder un historique sans tout supprimer. Que fais-tu ?",
+        options: [
+          "Configurer l'archivage automatique (AutoArchive) vers un fichier .pst",
+          "Supprimer tous les emails de plus d'un mois",
+          "Créer une nouvelle boîte mail",
+          "Désactiver la réception d'emails",
+        ],
+        answer: 0,
+        explain: "L'archivage automatique déplace les anciens éléments vers un fichier de données local, libérant de la place sans perte d'historique.",
+      },
+      {
+        type: "qcm",
+        prompt: "Tu gères une boîte mail partagée par toute une équipe support. Quelle fonctionnalité est la plus adaptée pour l'organiser ?",
+        options: [
+          "Une boîte aux lettres partagée avec dossiers et règles dédiées",
+          "Transférer chaque email à tout le monde manuellement",
+          "Donner ton mot de passe personnel à l'équipe",
+          "Créer une catégorie « Support » sur ta boîte perso",
+        ],
+        answer: 0,
+        explain: "Une boîte aux lettres partagée centralise la gestion des emails d'équipe avec des permissions et un suivi propres.",
+      },
+      {
+        type: "situation",
+        prompt: "Tu veux qu'un modèle d'email standardisé (structure, mentions légales, mise en forme) soit réutilisable par toute l'équipe commerciale. Que crées-tu ?",
+        options: [
+          "Un modèle Outlook (.oft) partagé à l'équipe",
+          "Un simple brouillon personnel",
+          "Une signature uniquement",
+          "Une catégorie de couleur",
+        ],
+        answer: 0,
+        explain: "Un fichier modèle .oft fige la structure d'un email type, réutilisable et modifiable par toute l'équipe.",
+      },
+    ],
+  },
+};
+
+// Fiche de référence : pour chaque appli, la situation concrète -> la fonctionnalité/formule/réglage exact qui la résout
+const REFERENCE = {
+  word: [
+    { situation: "Rendre un titre visuellement cohérent partout", feature: "Styles (Titre 1, Titre 2…)", detail: "Onglet Accueil > Styles" },
+    { situation: "Générer un sommaire qui se met à jour seul", feature: "Table des matières automatique", detail: "Références > Table des matières, puis F9 pour actualiser" },
+    { situation: "Numéroter les pages différemment avant/après l'introduction", feature: "Saut de section", detail: "Mise en page > Sauts de page > Section" },
+    { situation: "Envoyer 200 lettres personnalisées par nom/adresse", feature: "Publipostage", detail: "Publipostage > Démarrer la fusion, source de données Excel" },
+    { situation: "Voir qui a modifié quoi dans un contrat", feature: "Suivi des modifications", detail: "Révision > Suivi des modifications" },
+    { situation: "Réorganiser un plan de 60 pages sans scroller", feature: "Mode Plan", detail: "Affichage > Plan" },
+    { situation: "Répéter une mise en forme complexe chaque semaine", feature: "Macro (VBA)", detail: "Développeur > Enregistrer une macro" },
+    { situation: "Distribuer une charte graphique figée à toute l'équipe", feature: "Modèle .dotx", detail: "Fichier > Enregistrer sous > Modèle Word" },
+    { situation: "Insérer un nombre de pages qui se met à jour seul", feature: "Champ NumPages", detail: "Insertion > Partie rapide > Champ" },
+    { situation: "N'autoriser que le remplissage d'un formulaire", feature: "Restreindre la modification", detail: "Révision > Restreindre la modification" },
+  ],
+  excel: [
+    { situation: "Additionner une colonne de dépenses", feature: "=SOMME(plage)", detail: "Fonction de base" },
+    { situation: "Trouver le salaire d'un nom dans 2000 lignes", feature: "=RECHERCHEX(...) / =RECHERCHEV(...)", detail: "Recherche verticale par valeur clé" },
+    { situation: "Compter les commandes de plus de 1000 €", feature: "=NB.SI(plage;\">1000\")", detail: "Comptage conditionnel" },
+    { situation: "Colorer automatiquement les valeurs négatives", feature: "Mise en forme conditionnelle", detail: "Accueil > Mise en forme conditionnelle" },
+    { situation: "Résumer 10 000 lignes par région et par mois", feature: "Tableau croisé dynamique", detail: "Insertion > Tableau croisé dynamique" },
+    { situation: "N'accepter que des nombres entre 1 et 100", feature: "Validation des données", detail: "Données > Validation des données" },
+    { situation: "Nettoyer un fichier brut reçu chaque semaine", feature: "Power Query", detail: "Données > Obtenir et transformer" },
+    { situation: "Comparer l'impact de 3 hypothèses de prix", feature: "Gestionnaire de scénarios / Table de données", detail: "Données > Analyse de scénarios" },
+    { situation: "Empêcher la modification des formules sensibles", feature: "Protéger la feuille + cellules verrouillées", detail: "Révision > Protéger la feuille" },
+    { situation: "Automatiser une mise en forme répétitive", feature: "Macro VBA", detail: "Développeur > Visual Basic" },
+  ],
+  powerpoint: [
+    { situation: "Garder le même logo sur toutes les diapositives", feature: "Masque des diapositives", detail: "Affichage > Masque des diapositives" },
+    { situation: "Faire apparaître une liste puce par puce", feature: "Animations d'entrée", detail: "Onglet Animations" },
+    { situation: "Garder ses notes visibles sans que le public les voie", feature: "Mode Présentateur", detail: "Diaporama > Mode Présentateur" },
+    { situation: "Faire défiler seul un diaporama en salon/stand", feature: "Minuterie automatique", detail: "Transitions > Avancer après" },
+    { situation: "Mettre à jour un graphique automatiquement depuis Excel", feature: "Collage avec liaison", detail: "Accueil > Coller > Collage spécial > Liaison" },
+    { situation: "Garantir le même rendu sur un ordinateur sans les bonnes polices", feature: "Intégrer les polices", detail: "Fichier > Options > Enregistrement" },
+    { situation: "Décliner une présentation interne / client / investisseur", feature: "Modèle .potx multi-variantes", detail: "Affichage > Masque des diapositives > Variantes" },
+    { situation: "Automatiser la mise en forme de 50 diapositives", feature: "Macro VBA", detail: "Développeur > Visual Basic" },
+    { situation: "Lancer une vidéo sans clic à l'arrivée sur la diapo", feature: "Lecture automatique", detail: "Lecture vidéo > Démarrer : Automatiquement" },
+  ],
+  outlook: [
+    { situation: "Ranger automatiquement une newsletter quotidienne", feature: "Règle automatique", detail: "Règles > Nouvelle règle" },
+    { situation: "Distinguer visuellement Urgent / Projet / Perso", feature: "Catégories de couleur", detail: "Accueil > Catégoriser" },
+    { situation: "Prévenir d'une absence pendant les vacances", feature: "Réponses automatiques", detail: "Fichier > Réponses automatiques" },
+    { situation: "Trouver un créneau commun à 5 collègues", feature: "Assistant de planification", detail: "Nouvelle réunion > Assistant de planification" },
+    { situation: "Ne pas oublier de répondre à un email important", feature: "Marquage pour suivi", detail: "Clic droit > Marquer pour suivi" },
+    { situation: "Laisser un assistant gérer son agenda", feature: "Délégation d'accès", detail: "Fichier > Paramètres du compte > Déléguer l'accès" },
+    { situation: "Désengorger une boîte mail pleine", feature: "Archivage automatique (.pst)", detail: "Fichier > Outils de nettoyage > Archiver" },
+    { situation: "Gérer les emails d'une équipe support à plusieurs", feature: "Boîte aux lettres partagée", detail: "Administration Microsoft 365 > Boîtes partagées" },
+    { situation: "Réutiliser un email type dans toute l'équipe", feature: "Modèle .oft", detail: "Fichier > Enregistrer sous > Modèle Outlook" },
+  ],
+};
+
+// ---------------------------------------------------------------------------
+
+function OfficeAcademy() {
+  const [progress, setProgress] = useState({}); // { "word-debutant": {done:true, score: 80} }
+  const [screen, setScreen] = useState("home"); // home | quiz | result | reference | certificate
+  const [activeApp, setActiveApp] = useState(null);
+  const [activeLevel, setActiveLevel] = useState(null);
+  const [qIndex, setQIndex] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [answers, setAnswers] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [userName, setUserName] = useState("");
+  const [certificateTarget, setCertificateTarget] = useState(null); // app id or "master"
+
+  // Load persisted progress + name
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = localStorage.getItem("office-academy-progress");
+        if (raw) setProgress(JSON.parse(raw));
+      } catch (e) {
+        // no saved progress yet
+      }
+      try {
+        const rawName = localStorage.getItem("office-academy-name");
+        if (rawName) setUserName(rawName);
+      } catch (e) {
+        // no saved name yet
+      }
+      setLoaded(true);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!loaded) return;
+    (async () => {
+      try {
+        localStorage.setItem("office-academy-name", userName);
+      } catch (e) {
+        console.error("Impossible d'enregistrer le nom", e);
+      }
+    })();
+  }, [userName, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    (async () => {
+      try {
+        localStorage.setItem("office-academy-progress", JSON.stringify(progress));
+      } catch (e) {
+        console.error("Impossible d'enregistrer la progression", e);
+      }
+    })();
+  }, [progress, loaded]);
+
+  const overallPct = useMemo(() => {
+    const total = APPS.length * LEVELS.length;
+    const done = Object.values(progress).filter((p) => p.done).length;
+    return Math.round((done / total) * 100);
+  }, [progress]);
+
+  function isLevelUnlocked(appId, levelId) {
+    const idx = LEVELS.findIndex((l) => l.id === levelId);
+    if (idx === 0) return true;
+    const prevLevel = LEVELS[idx - 1];
+    const key = `${appId}-${prevLevel.id}`;
+    return progress[key] && progress[key].score >= prevLevel.threshold;
+  }
+
+  // Un logiciel est "maîtrisé" quand les 3 niveaux sont validés et l'expert atteint le seuil
+  function isAppMastered(appId) {
+    const expertKey = `${appId}-expert`;
+    return progress[expertKey]?.done && progress[expertKey].score >= LEVELS[2].threshold;
+  }
+
+  const isMaster = APPS.every((a) => isAppMastered(a.id));
+
+  function openCertificate(target) {
+    setCertificateTarget(target);
+    setScreen("certificate");
+  }
+
+  function startQuiz(appId, levelId) {
+    setActiveApp(appId);
+    setActiveLevel(levelId);
+    setQIndex(0);
+    setSelected(null);
+    setAnswers([]);
+    setScreen("quiz");
+  }
+
+  function selectOption(i) {
+    if (selected !== null) return;
+    setSelected(i);
+  }
+
+  function nextQuestion() {
+    const questions = QUESTIONS[activeApp][activeLevel];
+    const current = questions[qIndex];
+    const newAnswers = [...answers, selected === current.answer];
+    setAnswers(newAnswers);
+
+    if (qIndex + 1 < questions.length) {
+      setQIndex(qIndex + 1);
+      setSelected(null);
+    } else {
+      const score = Math.round((newAnswers.filter(Boolean).length / questions.length) * 100);
+      const key = `${activeApp}-${activeLevel}`;
+      setProgress((p) => ({ ...p, [key]: { done: true, score } }));
+      setScreen("result");
+    }
+  }
+
+  function backHome() {
+    setScreen("home");
+    setActiveApp(null);
+    setActiveLevel(null);
+  }
+
+  const app = APPS.find((a) => a.id === activeApp);
+  const questions = activeApp && activeLevel ? QUESTIONS[activeApp][activeLevel] : null;
+  const currentQ = questions ? questions[qIndex] : null;
+
+  return (
+    <div style={styles.page}>
+      <style>{fontImport}</style>
+
+      <header style={styles.header}>
+        <div style={styles.headerInner}>
+          <div style={styles.brand}>
+            <span style={styles.brandMark}>▤</span>
+            <div>
+              <div style={styles.brandTitle}>Office Academy</div>
+              <div style={styles.brandSub}>De débutant à expert, module par module</div>
+            </div>
+          </div>
+          <div style={styles.overallWrap}>
+            <div style={styles.overallLabel}>Progression globale — {overallPct}%</div>
+            <div style={styles.ribbonTrack}>
+              {APPS.map((a) => (
+                <RibbonSegment key={a.id} app={a} progress={progress} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {isMaster && screen === "home" && (
+        <div style={styles.masterBanner}>
+          <div>
+            🏆{"  "}
+            Les quatre logiciels sont maîtrisés — le diplôme Maître du Pack Office est prêt.
+          </div>
+          <button style={styles.masterBtn} onClick={() => openCertificate("master")}>
+            Obtenir le diplôme
+          </button>
+        </div>
+      )}
+
+      <main style={styles.main}>
+        {screen === "home" && (
+          <HomeScreen
+            progress={progress}
+            isLevelUnlocked={isLevelUnlocked}
+            isAppMastered={isAppMastered}
+            isMaster={isMaster}
+            onStart={startQuiz}
+            onOpenReference={(appId) => {
+              setActiveApp(appId);
+              setScreen("reference");
+            }}
+            onOpenCertificate={openCertificate}
+          />
+        )}
+
+        {screen === "quiz" && currentQ && (
+          <QuizScreen
+            app={app}
+            level={LEVELS.find((l) => l.id === activeLevel)}
+            question={currentQ}
+            index={qIndex}
+            total={questions.length}
+            selected={selected}
+            onSelect={selectOption}
+            onNext={nextQuestion}
+            onQuit={backHome}
+          />
+        )}
+
+        {screen === "result" && app && (
+          <ResultScreen
+            app={app}
+            level={LEVELS.find((l) => l.id === activeLevel)}
+            score={progress[`${activeApp}-${activeLevel}`]?.score ?? 0}
+            onHome={backHome}
+            onRetry={() => startQuiz(activeApp, activeLevel)}
+            mastered={isAppMastered(activeApp)}
+            onCertificate={() => openCertificate(activeApp)}
+          />
+        )}
+
+        {screen === "reference" && app && (
+          <ReferenceScreen app={app} items={REFERENCE[activeApp]} onBack={backHome} />
+        )}
+
+        {screen === "certificate" && (
+          <CertificateScreen
+            target={certificateTarget}
+            app={APPS.find((a) => a.id === certificateTarget)}
+            userName={userName}
+            setUserName={setUserName}
+            onBack={backHome}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
+
+function RibbonSegment({ app, progress }) {
+  const doneCount = LEVELS.filter((l) => progress[`${app.id}-${l.id}`]?.done).length;
+  const pct = (doneCount / LEVELS.length) * 100;
+  return (
+    <div style={styles.ribbonSeg} title={`${app.name}: ${doneCount}/${LEVELS.length}`}>
+      <div style={{ ...styles.ribbonFill, width: `${pct}%`, background: app.accent }} />
+    </div>
+  );
+}
+
+function HomeScreen({ progress, isLevelUnlocked, isAppMastered, isMaster, onStart, onOpenReference, onOpenCertificate }) {
+  return (
+    <div>
+      <div style={styles.gridApps}>
+        {APPS.map((app) => {
+          const mastered = isAppMastered(app.id);
+          return (
+            <section key={app.id} style={{ ...styles.appCard, borderTop: `4px solid ${app.accent}` }}>
+              <div style={styles.appCardHeader}>
+                <div style={{ ...styles.appIconWrap, background: app.accentSoft, color: app.accent, fontSize: 20 }}>
+                  {app.icon}
+                </div>
+                <div>
+                  <div style={styles.appName}>{app.name}</div>
+                  <div style={styles.appTagline}>{app.tagline}</div>
+                </div>
+                {mastered && (
+                  <span style={{ ...styles.masteredTag, color: app.accent, background: app.accentSoft }}>
+                    Maîtrisé
+                  </span>
+                )}
+              </div>
+
+              <div style={styles.levelList}>
+                {LEVELS.map((level) => {
+                  const key = `${app.id}-${level.id}`;
+                  const result = progress[key];
+                  const unlocked = isLevelUnlocked(app.id, level.id);
+                  return (
+                    <button
+                      key={level.id}
+                      disabled={!unlocked}
+                      onClick={() => onStart(app.id, level.id)}
+                      style={{
+                        ...styles.levelRow,
+                        opacity: unlocked ? 1 : 0.45,
+                        cursor: unlocked ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      <span style={styles.levelLabel}>{level.label}</span>
+                      {result?.done ? (
+                        <span style={{ ...styles.levelBadge, color: app.accent }}>
+                          🏆 {result.score}%
+                        </span>
+                      ) : unlocked ? (
+                        <span style={{ color: "#8a8578" }}>›</span>
+                      ) : (
+                        <span style={styles.levelLocked}>🔒</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={styles.cardFooter}>
+                <button style={styles.linkBtn} onClick={() => onOpenReference(app.id)}>
+                  Fiche de référence
+                </button>
+                {mastered && (
+                  <button
+                    style={{ ...styles.linkBtn, color: app.accent, fontWeight: 700 }}
+                    onClick={() => onOpenCertificate(app.id)}
+                  >
+                    Voir le certificat →
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function QuizScreen({ app, level, question, index, total, selected, onSelect, onNext, onQuit }) {
+  const answered = selected !== null;
+  return (
+    <div style={styles.quizWrap}>
+      <div style={styles.quizTopBar}>
+        <button onClick={onQuit} style={styles.quitBtn}>← Retour</button>
+        <div style={styles.quizMeta}>
+          <span style={{ color: app.accent, fontWeight: 700 }}>{app.name}</span>
+          <span style={styles.quizMetaDot}>·</span>
+          <span>{level.label}</span>
+          <span style={styles.quizMetaDot}>·</span>
+          <span>Question {index + 1}/{total}</span>
+        </div>
+      </div>
+
+      <div style={styles.progressTrack}>
+        <div style={{ ...styles.progressFill, width: `${((index) / total) * 100}%`, background: app.accent }} />
+      </div>
+
+      <div style={styles.quizCard}>
+        <div style={{ ...styles.typeTag, color: app.accent, background: app.accentSoft }}>
+          {question.type === "situation" ? "Mise en situation" : "Question"}
+        </div>
+        <h2 style={styles.question}>{question.prompt}</h2>
+
+        <div style={styles.optionList}>
+          {question.options.map((opt, i) => {
+            let state = "idle";
+            if (answered) {
+              if (i === question.answer) state = "correct";
+              else if (i === selected) state = "wrong";
+            }
+            return (
+              <button
+                key={i}
+                onClick={() => onSelect(i)}
+                style={{
+                  ...styles.option,
+                  ...(state === "correct" ? styles.optionCorrect : {}),
+                  ...(state === "wrong" ? styles.optionWrong : {}),
+                  ...(state === "idle" && !answered ? {} : {}),
+                }}
+              >
+                <span style={styles.optionMark}>
+                  {state === "correct" && <span>✓</span>}
+                  {state === "wrong" && <span>✕</span>}
+                  {state === "idle" && String.fromCharCode(65 + i)}
+                </span>
+                <span>{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {answered && (
+          <div style={{ ...styles.explainBox, borderLeft: `3px solid ${app.accent}` }}>
+            {question.explain}
+          </div>
+        )}
+
+        <div style={styles.quizFooter}>
+          <button
+            onClick={onNext}
+            disabled={!answered}
+            style={{
+              ...styles.primaryBtn,
+              background: answered ? app.accent : "#D9D4C8",
+              cursor: answered ? "pointer" : "not-allowed",
+            }}
+          >
+            {index + 1 < total ? "Suivant" : "Voir mon résultat"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResultScreen({ app, level, score, onHome, onRetry, mastered, onCertificate }) {
+  const passed = score >= level.threshold || level.id === "debutant";
+  const showCertCta = mastered && level.id === "expert" && passed;
+  return (
+    <div style={styles.resultWrap}>
+      <div style={{ ...styles.resultCircle, borderColor: app.accent, color: app.accent }}>
+        {score}%
+      </div>
+      <h2 style={styles.resultTitle}>
+        {app.name} — {level.label}
+      </h2>
+      <p style={styles.resultSub}>
+        {showCertCta
+          ? `Les trois niveaux de ${app.name} sont validés. Le certificat d'expert est prêt.`
+          : passed
+          ? "Bien joué. Ce niveau est validé."
+          : `Il te faut ${level.threshold}% pour débloquer la suite. Retente l'exercice.`}
+      </p>
+      <div style={styles.resultActions}>
+        {showCertCta ? (
+          <button onClick={onCertificate} style={{ ...styles.primaryBtn, background: app.accent }}>
+            🏆 Obtenir le certificat
+          </button>
+        ) : (
+          <>
+            <button onClick={onRetry} style={{ ...styles.secondaryBtn, borderColor: app.accent, color: app.accent }}>
+              ↺ Recommencer
+            </button>
+            <button onClick={onHome} style={{ ...styles.primaryBtn, background: app.accent }}>
+              Retour à l'accueil
+            </button>
+          </>
+        )}
+      </div>
+      {showCertCta && (
+        <button onClick={onHome} style={styles.linkBtn}>
+          Retour à l'accueil
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ReferenceScreen({ app, items, onBack }) {
+  return (
+    <div style={styles.refWrap}>
+      <button onClick={onBack} style={styles.quitBtn}>← Retour</button>
+      <h2 style={{ ...styles.refTitle, color: app.accent }}>Fiche de référence — {app.name}</h2>
+      <p style={styles.refSub}>Chaque situation concrète, associée à la fonctionnalité, la formule ou le réglage exact qui la résout.</p>
+      <div style={styles.refTable}>
+        {items.map((it, i) => (
+          <div key={i} style={styles.refRow}>
+            <div style={styles.refSituation}>{it.situation}</div>
+            <div style={{ ...styles.refFeature, color: app.accent }}>{it.feature}</div>
+            <div style={styles.refDetail}>{it.detail}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CertificateScreen({ target, app, userName, setUserName, onBack }) {
+  const canvasRef = useRef(null);
+  const isMasterCert = target === "master";
+  const accent = isMasterCert ? "#8A6D1F" : app?.accent ?? "#2B579A";
+  const title = isMasterCert
+    ? "Diplôme Maître du Pack Office"
+    : `Certificat d'expert — Microsoft ${app?.name ?? ""}`;
+  const subtitle = isMasterCert
+    ? "Word, Excel, PowerPoint et Outlook — les trois niveaux validés sur les quatre logiciels"
+    : `Word, Excel, PowerPoint, Outlook — ${app?.name}: niveaux Débutant, Intermédiaire et Expert validés`;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // background
+    ctx.fillStyle = "#FBF9F3";
+    ctx.fillRect(0, 0, W, H);
+
+    // outer border
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+    ctx.strokeStyle = "#D9D4C8";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(38, 38, W - 76, H - 76);
+
+    // eyebrow
+    ctx.fillStyle = accent;
+    ctx.font = "700 14px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("OFFICE ACADEMY", W / 2, 92);
+
+    // title
+    ctx.fillStyle = "#26241E";
+    ctx.font = "600 34px Georgia, serif";
+    wrapText(ctx, title, W / 2, 140, W - 200, 40);
+
+    // subtitle
+    ctx.font = "italic 15px Georgia, serif";
+    ctx.fillStyle = "#57534A";
+    wrapText(ctx, subtitle, W / 2, 210, W - 220, 20);
+
+    // "délivré à"
+    ctx.font = "14px Georgia, serif";
+    ctx.fillStyle = "#8a8578";
+    ctx.fillText("délivré à", W / 2, 300);
+
+    // name
+    ctx.font = "600 40px Georgia, serif";
+    ctx.fillStyle = "#26241E";
+    ctx.fillText(userName || "Votre nom", W / 2, 350);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 170, 368);
+    ctx.lineTo(W / 2 + 170, 368);
+    ctx.stroke();
+
+    // date
+    const date = new Date().toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" });
+    ctx.font = "14px Georgia, serif";
+    ctx.fillStyle = "#57534A";
+    ctx.fillText(`Délivré le ${date}`, W / 2, 410);
+
+    // seal
+    ctx.beginPath();
+    ctx.arc(W / 2, 470, 30, 0, Math.PI * 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = "#FBF9F3";
+    ctx.font = "700 20px Georgia, serif";
+    ctx.fillText(isMasterCert ? "★" : "✓", W / 2, 478);
+
+    // footer signature line
+    ctx.font = "12.5px Georgia, serif";
+    ctx.fillStyle = "#8a8578";
+    ctx.fillText("Office Academy — Certificat de compétence", W / 2, H - 55);
+  }, [userName, accent, title, subtitle, isMasterCert]);
+
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(" ");
+    let line = "";
+    let lines = [];
+    for (const w of words) {
+      const test = line + w + " ";
+      if (ctx.measureText(test).width > maxWidth && line !== "") {
+        lines.push(line);
+        line = w + " ";
+      } else {
+        line = test;
+      }
+    }
+    lines.push(line);
+    const startY = y - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((l, i) => ctx.fillText(l.trim(), x, startY + i * lineHeight));
+  }
+
+  function download() {
+    const canvas = canvasRef.current;
+    canvas.toBlob((blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = isMasterCert ? "diplome-maitre-pack-office.png" : `certificat-${app.id}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  }
+
+  return (
+    <div style={styles.certWrap}>
+      <button onClick={onBack} style={styles.quitBtn}>← Retour</button>
+
+      <div style={styles.certNameField}>
+        <label style={styles.certLabel}>Nom à afficher sur le certificat</label>
+        <input
+          value={userName}
+          onChange={(e) => setUserName(e.target.value)}
+          placeholder="Ton nom complet"
+          style={styles.certInput}
+        />
+      </div>
+
+      <div style={styles.certCanvasWrap}>
+        <canvas ref={canvasRef} width={900} height={620} style={styles.certCanvas} />
+      </div>
+
+      <button
+        onClick={download}
+        disabled={!userName.trim()}
+        style={{
+          ...styles.primaryBtn,
+          background: userName.trim() ? accent : "#D9D4C8",
+          cursor: userName.trim() ? "pointer" : "not-allowed",
+          marginTop: 18,
+        }}
+      >
+        Télécharger le certificat (PNG)
+      </button>
+      {!userName.trim() && <p style={styles.certHint}>Ajoute ton nom pour activer le téléchargement.</p>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Styles
+// ---------------------------------------------------------------------------
+
+const fontImport = `
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap');
+`;
+
+const styles = {
+  page: {
+    minHeight: "100vh",
+    background: "#F7F5F1",
+    fontFamily: "'Source Sans 3', 'Segoe UI', ui-sans-serif, system-ui, sans-serif",
+    color: "#26241E",
+  },
+  header: {
+    background: "#FFFFFF",
+    borderBottom: "1px solid #E4E0D4",
+    position: "sticky",
+    top: 0,
+    zIndex: 10,
+  },
+  headerInner: {
+    maxWidth: 920,
+    margin: "0 auto",
+    padding: "16px 20px",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 16,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  brand: { display: "flex", alignItems: "center", gap: 10 },
+  brandMark: {
+    fontSize: 22,
+    color: "#2B579A",
+    fontFamily: "'Fraunces', serif",
+  },
+  brandTitle: {
+    fontFamily: "'Fraunces', serif",
+    fontWeight: 600,
+    fontSize: 19,
+    lineHeight: 1.1,
+  },
+  brandSub: { fontSize: 12.5, color: "#7A7566", marginTop: 2 },
+  overallWrap: { minWidth: 220 },
+  overallLabel: { fontSize: 11.5, color: "#7A7566", marginBottom: 5, textAlign: "right" },
+  ribbonTrack: { display: "flex", gap: 4, width: 220 },
+  ribbonSeg: {
+    flex: 1,
+    height: 6,
+    background: "#EAE6D9",
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  ribbonFill: { height: "100%", borderRadius: 3, transition: "width .4s ease" },
+
+  main: { maxWidth: 920, margin: "0 auto", padding: "28px 20px 60px" },
+
+  gridApps: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+    gap: 18,
+  },
+  appCard: {
+    background: "#FFFFFF",
+    borderRadius: 10,
+    border: "1px solid #E4E0D4",
+    padding: "18px 18px 12px",
+    boxShadow: "0 1px 2px rgba(38,36,30,0.04)",
+  },
+  appCardHeader: { display: "flex", alignItems: "center", gap: 12, marginBottom: 14 },
+  appIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  appName: { fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 17 },
+  appTagline: { fontSize: 12.5, color: "#8a8578" },
+  levelList: { display: "flex", flexDirection: "column" },
+  levelRow: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: "10px 4px",
+    borderTop: "1px solid #EFEBDF",
+    background: "transparent",
+    border: "none",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "#EFEBDF",
+    font: "inherit",
+    fontSize: 14,
+    color: "#26241E",
+    textAlign: "left",
+  },
+  levelLabel: { fontWeight: 600 },
+  levelBadge: { display: "flex", alignItems: "center", fontSize: 12.5, fontWeight: 700 },
+  levelLocked: { fontSize: 12 },
+
+  quizWrap: { maxWidth: 640, margin: "0 auto" },
+  quizTopBar: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 },
+  quitBtn: { background: "none", border: "none", color: "#7A7566", fontSize: 13.5, cursor: "pointer", padding: 0, font: "inherit" },
+  quizMeta: { fontSize: 13, color: "#57534A", display: "flex", alignItems: "center", gap: 6 },
+  quizMetaDot: { color: "#C7C2B2" },
+  progressTrack: { height: 4, background: "#EAE6D9", borderRadius: 2, marginBottom: 20, overflow: "hidden" },
+  progressFill: { height: "100%", transition: "width .3s ease" },
+
+  quizCard: {
+    background: "#FFFFFF",
+    border: "1px solid #E4E0D4",
+    borderRadius: 12,
+    padding: "26px 26px 22px",
+    boxShadow: "0 2px 6px rgba(38,36,30,0.05)",
+  },
+  typeTag: {
+    display: "inline-block",
+    fontSize: 11.5,
+    fontWeight: 700,
+    padding: "4px 10px",
+    borderRadius: 20,
+    letterSpacing: 0.3,
+    marginBottom: 14,
+    textTransform: "uppercase",
+  },
+  question: {
+    fontFamily: "'Fraunces', serif",
+    fontWeight: 500,
+    fontSize: 20,
+    lineHeight: 1.4,
+    margin: "0 0 20px",
+  },
+  optionList: { display: "flex", flexDirection: "column", gap: 10 },
+  option: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    textAlign: "left",
+    padding: "12px 14px",
+    borderRadius: 8,
+    border: "1px solid #E4E0D4",
+    background: "#FCFBF8",
+    font: "inherit",
+    fontSize: 14.5,
+    cursor: "pointer",
+    color: "#26241E",
+  },
+  optionCorrect: { borderColor: "#1D6F42", background: "#E7F3EC", color: "#14512F" },
+  optionWrong: { borderColor: "#C0392B", background: "#FBEAE5", color: "#8E2A1E" },
+  optionMark: {
+    width: 22,
+    height: 22,
+    borderRadius: "50%",
+    border: "1px solid #C7C2B2",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: 12,
+    fontWeight: 700,
+    flexShrink: 0,
+  },
+  explainBox: {
+    marginTop: 18,
+    padding: "12px 14px",
+    background: "#FAF8F2",
+    borderRadius: 6,
+    fontSize: 13.5,
+    color: "#4B4739",
+    lineHeight: 1.5,
+  },
+  quizFooter: { marginTop: 22, display: "flex", justifyContent: "flex-end" },
+  primaryBtn: {
+    border: "none",
+    color: "#fff",
+    padding: "11px 22px",
+    borderRadius: 8,
+    fontWeight: 700,
+    fontSize: 14,
+    font: "inherit",
+  },
+  secondaryBtn: {
+    background: "#fff",
+    border: "1.5px solid",
+    padding: "10px 20px",
+    borderRadius: 8,
+    fontWeight: 700,
+    fontSize: 14,
+    font: "inherit",
+    display: "flex",
+    alignItems: "center",
+    cursor: "pointer",
+  },
+
+  masterBanner: {
+    maxWidth: 920,
+    margin: "0 auto",
+    padding: "12px 20px",
+    marginTop: 18,
+    background: "#FBF3DE",
+    border: "1px solid #E8D48A",
+    borderRadius: 10,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 10,
+    fontSize: 14,
+    color: "#5C4A12",
+  },
+  masterBtn: {
+    background: "#8A6D1F",
+    color: "#fff",
+    border: "none",
+    padding: "9px 16px",
+    borderRadius: 7,
+    fontWeight: 700,
+    fontSize: 13,
+    font: "inherit",
+    cursor: "pointer",
+  },
+  masteredTag: {
+    marginLeft: "auto",
+    fontSize: 11,
+    fontWeight: 700,
+    padding: "4px 9px",
+    borderRadius: 20,
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+    alignSelf: "flex-start",
+  },
+  cardFooter: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 10,
+    paddingTop: 10,
+    borderTop: "1px solid #EFEBDF",
+  },
+  linkBtn: {
+    background: "none",
+    border: "none",
+    padding: 0,
+    font: "inherit",
+    fontSize: 12.5,
+    color: "#7A7566",
+    cursor: "pointer",
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+  },
+
+  refWrap: { maxWidth: 720, margin: "0 auto" },
+  refTitle: { fontFamily: "'Fraunces', serif", fontSize: 22, fontWeight: 600, margin: "14px 0 4px" },
+  refSub: { fontSize: 14, color: "#57534A", marginBottom: 18, lineHeight: 1.5 },
+  refTable: { display: "flex", flexDirection: "column", gap: 1, background: "#EFEBDF", borderRadius: 10, overflow: "hidden", border: "1px solid #E4E0D4" },
+  refRow: {
+    display: "grid",
+    gridTemplateColumns: "1.3fr 1fr 1.1fr",
+    gap: 12,
+    background: "#FFFFFF",
+    padding: "12px 16px",
+    fontSize: 13.5,
+    alignItems: "center",
+  },
+  refSituation: { color: "#26241E" },
+  refFeature: { fontWeight: 700 },
+  refDetail: { color: "#8a8578", fontSize: 12.5 },
+
+  certWrap: { maxWidth: 640, margin: "0 auto", textAlign: "center" },
+  certNameField: { margin: "18px auto 20px", maxWidth: 360, textAlign: "left" },
+  certLabel: { display: "block", fontSize: 12.5, color: "#57534A", marginBottom: 6, fontWeight: 600 },
+  certInput: {
+    width: "100%",
+    padding: "10px 12px",
+    borderRadius: 8,
+    border: "1px solid #D9D4C8",
+    fontSize: 15,
+    font: "inherit",
+    boxSizing: "border-box",
+  },
+  certCanvasWrap: {
+    width: "100%",
+    borderRadius: 10,
+    overflow: "hidden",
+    boxShadow: "0 4px 16px rgba(38,36,30,0.12)",
+  },
+  certCanvas: { width: "100%", height: "auto", display: "block" },
+  certHint: { fontSize: 12.5, color: "#8a8578", marginTop: 8 },
+
+  resultWrap: { maxWidth: 480, margin: "40px auto 0", textAlign: "center" },
+  resultCircle: {
+    width: 110,
+    height: 110,
+    borderRadius: "50%",
+    border: "4px solid",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontFamily: "'Fraunces', serif",
+    fontSize: 26,
+    fontWeight: 600,
+    margin: "0 auto 20px",
+  },
+  resultTitle: { fontFamily: "'Fraunces', serif", fontSize: 21, fontWeight: 600, margin: "0 0 8px" },
+  resultSub: { fontSize: 14.5, color: "#57534A", marginBottom: 26, lineHeight: 1.5 },
+  resultActions: { display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" },
+};
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(<OfficeAcademy />);
+</script>
+</body>
+</html>
